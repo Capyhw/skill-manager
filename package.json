@@ -1,6 +1,6 @@
 {
   "name": "@captain-space/skill-manager",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Scan and safely manage globally installed Agent Skills on macOS.",
   "type": "module",
   "bin": {

@@ -1,0 +1,39 @@
+{
+  "name": "@captain-space/skill-manager",
+  "version": "0.1.0",
+  "description": "Scan and safely manage globally installed Agent Skills on macOS.",
+  "type": "module",
+  "bin": {
+    "skill-manager": "src/cli.js"
+  },
+  "files": [
+    "src"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Capyhw/skill-manager.git"
+  },
+  "homepage": "https://github.com/Capyhw/skill-manager#readme",
+  "bugs": {
+    "url": "https://github.com/Capyhw/skill-manager/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/cli.js",
+    "test": "node --test"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org"
+  },
+  "keywords": [
+    "skills",
+    "agents",
+    "codex",
+    "claude",
+    "macos",
+    "cli"
+  ],
+  "license": "MIT"
+}

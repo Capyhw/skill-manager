@@ -20,6 +20,17 @@ export async function findSkillRoots(home = homeDirectory()) {
   for (const entry of entries) {
     if (!entry.name.startsWith('.') || entry.name === '.' || entry.name === '..') continue;
     const agentRoot = path.join(home, entry.name);
+    // 只探测真实目录（stat 跟随软链）；文件（.DS_Store/.zshrc 等）直接跳过，
+    // 避免拼出 <文件>/skills 导致 ENOTDIR 噪音。
+    let rootStat;
+    try {
+      rootStat = await fs.stat(agentRoot);
+    } catch (error) {
+      if (error.code === 'ENOENT') continue; // 悬空软链，静默跳过
+      errors.push({ path: agentRoot, message: error.message });
+      continue;
+    }
+    if (!rootStat.isDirectory()) continue;
     const skillsRoot = path.join(agentRoot, 'skills');
     try {
       const stat = await fs.stat(skillsRoot);
@@ -32,19 +43,35 @@ export async function findSkillRoots(home = homeDirectory()) {
   return { roots, errors };
 }
 
-function parseFrontmatter(content) {
+export // 只识别顶层 `key: value`；带缩进的续行/嵌套字段一律忽略，不再误报。
+// 仅当 frontmatter 块未闭合（find '\n---' 失败）时视为真实错误。
+const BLOCK_SCALARS = new Set(['|', '>', '|-', '>|', '>-', '>+', '-', '+']);
+export function parseFrontmatter(content) {
   if (!content.startsWith('---')) return { fields: {}, error: null };
   const end = content.indexOf('\n---', 3);
   if (end === -1) return { fields: {}, error: 'frontmatter 未闭合' };
   const body = content.slice(3, end).replace(/^\r?\n/, '');
+  const lines = body.split(/\r?\n/);
   const fields = {};
-  for (const line of body.split(/\r?\n/)) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
     const match = line.match(/^([A-Za-z][\w-]*)\s*:\s*(.*)$/);
-    if (!match) {
-      if (line.trim()) return { fields: {}, error: `无法解析 frontmatter 行: ${line}` };
-      continue;
+    if (!match) continue; // 缩进续行、空行、非法行都静默跳过
+    const key = match[1];
+    let value = match[2].trim().replace(/^['"]|['"]$/g, '');
+    if (BLOCK_SCALARS.has(value)) {
+      // 块标量（|/>）后续的缩进行折叠成一段文本
+      const parts = [];
+      let consumed = 0;
+      for (const next of lines.slice(i + 1)) {
+        if (!next.startsWith(' ') && !next.startsWith('\t')) break;
+        parts.push(next.trim());
+        consumed += 1;
+      }
+      value = parts.join(' ');
+      i += consumed;
     }
-    fields[match[1]] = match[2].trim().replace(/^['"]|['"]$/g, '');
+    fields[key] = value;
   }
   return { fields, error: null };
 }
